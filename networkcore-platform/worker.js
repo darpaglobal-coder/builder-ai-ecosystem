@@ -75,7 +75,15 @@ function serialize(v) {
 }
 
 function jsonResponse(data, status = 200) {
-  return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "access-control-allow-origin": "*" } });
+  return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" } });
+}
+
+async function readJson(request) {
+  const length = Number(request.headers.get("content-length") || 0);
+  if (length > 16384) throw new Error("Request body exceeds 16 KB.");
+  const raw = await request.text();
+  if (raw.length > 16384) throw new Error("Request body exceeds 16 KB.");
+  return JSON.parse(raw);
 }
 
 export default {
@@ -87,7 +95,7 @@ export default {
     }
     if (url.pathname === "/api/compute" && request.method === "POST") {
       try {
-        const body = await request.json();
+        const body = await readJson(request);
         const op = body.operation;
         const left = parseScientific(body.left);
         const right = parseScientific(body.right);
@@ -112,7 +120,16 @@ export default {
         return jsonResponse({ ok: true, task: body.task, iterations, elapsedMs: Date.now() - started, result: serialize(value), note: "Bounded CPU benchmark only; no external systems, payments, or physical devices were operated." });
       } catch (error) { return jsonResponse({ error: error.message || "Task failed." }, 400); }
     }
-    return env?.ASSETS ? env.ASSETS.fetch(request) : jsonResponse({ error: "Not found." }, 404);
+    if (env?.ASSETS) {
+      const response = await env.ASSETS.fetch(request);
+      const headers = new Headers(response.headers);
+      headers.set("x-content-type-options", "nosniff");
+      headers.set("referrer-policy", "strict-origin-when-cross-origin");
+      headers.set("permissions-policy", "camera=(), microphone=(), geolocation=()");
+      headers.set("content-security-policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'");
+      return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+    }
+    return jsonResponse({ error: "Not found." }, 404);
   }
 };
 
