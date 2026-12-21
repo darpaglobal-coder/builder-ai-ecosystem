@@ -60,10 +60,12 @@ function roundValue(v) {
 function addValues(a, b) {
   if (!a.sign) return b;
   if (!b.sign) return a;
+  const magnitudeA = a.power + BigInt(a.digits.length);
+  const magnitudeB = b.power + BigInt(b.digits.length);
+  if (magnitudeA - magnitudeB > BigInt(MAX_PRECISION + 2)) return a;
+  if (magnitudeB - magnitudeA > BigInt(MAX_PRECISION + 2)) return b;
   const low = a.power < b.power ? a.power : b.power;
   const da = a.power - low, db = b.power - low;
-  if (da > BigInt(MAX_PRECISION + 2)) return a;
-  if (db > BigInt(MAX_PRECISION + 2)) return b;
   const shiftA = Number(da), shiftB = Number(db);
   const av = BigInt(a.digits) * 10n ** BigInt(shiftA) * BigInt(a.sign);
   const bv = BigInt(b.digits) * 10n ** BigInt(shiftB) * BigInt(b.sign);
