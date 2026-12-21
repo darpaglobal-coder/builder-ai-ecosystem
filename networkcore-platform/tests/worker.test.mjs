@@ -106,3 +106,10 @@ test("virtualization simulation rejects unbounded input", async () => {
   const response = await worker.fetch(new Request("https://local.test/api/virtualization/simulate", { method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({cpuCores:4,memoryGiB:16,storageGiB:100,instances:10001}) }));
   assert.equal(response.status, 400);
 });
+
+test("addition keeps a long-coefficient operand when its magnitude dominates", () => {
+  const one = parseScientific("1");
+  const large = parseScientific("1" + "0".repeat(4095) + "e-1003");
+  assert.equal(serialize(large).scientific, "1e3092");
+  assert.equal(serialize(addValues(one, large)).scientific, "1e3092");
+});
