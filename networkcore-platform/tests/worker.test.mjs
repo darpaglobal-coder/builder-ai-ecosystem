@@ -32,3 +32,45 @@ test("benchmark enforces bounded iterations", async () => {
   const denied = await worker.fetch(new Request("https://local.test/api/jobs/run", { method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({task:"numeric-benchmark",iterations:5001}) }));
   assert.equal(denied.status, 400);
 });
+
+test("stress: 5,000 deterministic arithmetic and comparison cases", () => {
+  let seed = 0x12345678;
+  const random = (n) => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed % n; };
+  for (let i = 0; i < 5000; i++) {
+    const ca = BigInt(random(2000001) - 1000000);
+    const cb = BigInt(random(2000001) - 1000000);
+    const pa = BigInt(random(41) - 20);
+    const pb = BigInt(random(41) - 20);
+    const a = parseScientific(ca.toString() + "e" + pa);
+    const b = parseScientific(cb.toString() + "e" + pb);
+    const low = pa < pb ? pa : pb;
+    const exactA = ca * 10n ** (pa - low);
+    const exactB = cb * 10n ** (pb - low);
+    const exactSum = exactA + exactB;
+    const expectedSum = parseScientific(exactSum.toString() + "e" + low);
+    assert.equal(compareValues(addValues(a, b), expectedSum), 0, "addition case " + i);
+    const exactProduct = ca * cb;
+    const expectedProduct = parseScientific(exactProduct.toString() + "e" + (pa + pb));
+    assert.equal(compareValues(multiplyValues(a, b), expectedProduct), 0, "multiplication case " + i);
+    assert.equal(compareValues(a, b), exactA < exactB ? -1 : exactA > exactB ? 1 : 0, "comparison case " + i);
+  }
+});
+
+test("extreme precision carry and exponent boundaries", () => {
+  assert.equal(serialize(parseScientific("9".repeat(1001))).scientific, "1e1001");
+  assert.equal(serialize(parseScientific("1.1e-1000000000")).scientific, "1.1e-1000000000");
+  assert.throws(() => multiplyValues(parseScientific("1e1000000000"), parseScientific("10")));
+});
+
+test("rejects oversized request bodies", async () => {
+  const body = JSON.stringify({ operation:"add", left:"1", right:"2", padding:"x".repeat(17000) });
+  const response = await worker.fetch(new Request("https://local.test/api/compute", { method:"POST", headers:{"content-type":"application/json","content-length":String(body.length)}, body }));
+  assert.equal(response.status, 400);
+});
+
+test("serves assets with browser security headers", async () => {
+  const response = await worker.fetch(new Request("https://local.test/"), { ASSETS: { fetch: async () => new Response("ok") } });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+  assert.match(response.headers.get("content-security-policy"), /script-src 'self'/);
+});
