@@ -12,16 +12,16 @@ function parseScientific(input) {
   let power = BigInt(m[4] || "0") - BigInt((m[3] || "").length);
   while (digits.endsWith("0")) { digits = digits.slice(0, -1); power += 1n; }
   if (power > MAX_EXPONENT || power < -MAX_EXPONENT) throw new Error("Exponent is outside the supported ±1,000,000,000 range.");
-  return roundValue({ sign: m[1] === "-" ? -1 : 1, digits, power });
+  return enforceRange(roundValue({ sign: m[1] === "-" ? -1 : 1, digits, power }));
 }
 
-function roundValue(v) {
+function enforceRange(v) {\n  if (v.sign) { const exponent = v.power + BigInt(v.digits.length - 1); if (exponent > MAX_EXPONENT || exponent < -MAX_EXPONENT) throw new Error("Result exponent is outside the supported ±1,000,000,000 range."); }\n  return v;\n}\n\nfunction roundValue(v) {
   if (v.digits.length <= MAX_PRECISION) return v;
   const cut = v.digits.length - MAX_PRECISION;
   let kept = v.digits.slice(0, MAX_PRECISION);
   if (v.digits.charCodeAt(MAX_PRECISION) >= 53) {
     let n = (BigInt(kept) + 1n).toString();
-    if (n.length > MAX_PRECISION) { n = n.slice(0, MAX_PRECISION); return { ...v, digits: n, power: v.power + BigInt(cut + 1) }; }
+    if (n.length > MAX_PRECISION) { n = n.slice(0, MAX_PRECISION); return { ...v, digits: "1", power: v.power + BigInt(cut + MAX_PRECISION) }; }
     kept = n;
   }
   return { ...v, digits: kept, power: v.power + BigInt(cut) };
@@ -43,13 +43,13 @@ function addValues(a, b) {
   let digits = (sum < 0n ? -sum : sum).toString();
   let power = low;
   while (digits.endsWith("0")) { digits = digits.slice(0, -1); power += 1n; }
-  return roundValue({ sign, digits, power });
+  return enforceRange(roundValue({ sign, digits, power }));
 }
 
 function multiplyValues(a, b) {
   if (!a.sign || !b.sign) return { sign: 0, digits: "0", power: 0n };
   const product = BigInt(a.digits) * BigInt(b.digits);
-  return roundValue({ sign: a.sign * b.sign, digits: product.toString(), power: a.power + b.power });
+  return enforceRange(roundValue({ sign: a.sign * b.sign, digits: product.toString(), power: a.power + b.power }));
 }
 
 function compareValues(a, b) {
