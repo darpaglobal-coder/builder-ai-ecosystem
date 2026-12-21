@@ -1,1 +1,13 @@
-worker.js\nwrangler.toml\npackage.json\nREADME.md\ntests/\n.assetsignore\n.gitignore\n
+worker.js
+wrangler.toml
+package.json
+package-lock.json
+README.md
+tests/
+.assetsignore
+.gitignore
+node_modules/
+.wrangler/
+.dev.vars
+.env
+.env.*
