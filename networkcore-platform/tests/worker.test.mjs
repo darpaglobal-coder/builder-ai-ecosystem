@@ -74,3 +74,35 @@ test("serves assets with browser security headers", async () => {
   assert.equal(response.headers.get("x-content-type-options"), "nosniff");
   assert.match(response.headers.get("content-security-policy"), /script-src 'self'/);
 });
+
+test("capability catalog exposes inverse and adjacent domains", async () => {
+  const response = await worker.fetch(new Request("https://local.test/api/catalog"));
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.ok(body.categories.length >= 7);
+  assert.ok(body.categories.every(category => category.inversePairs.length > 0));
+  assert.ok(body.liveProviders.every(provider => provider.status === "not-connected"));
+});
+
+test("prompt expansion distinguishes simulation and live read-only modes", async () => {
+  const response = await worker.fetch(new Request("https://local.test/api/prompts/expand", { method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({topic:"Map global edge compute",domain:"cloud",mode:"live-read-only"}) }));
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.generatedMode, "live-read-only");
+  assert.match(body.prompt.executionPolicy, /read scopes only/);
+  assert.ok(body.prompt.include.includes("opposite and inverse operations"));
+});
+
+test("virtualization simulation estimates capacity without creating resources", async () => {
+  const response = await worker.fetch(new Request("https://local.test/api/virtualization/simulate", { method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({cpuCores:4,memoryGiB:16,storageGiB:100,instances:12}) }));
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.estimatedHostCapacity.vcpu, 56);
+  assert.equal(body.createdResources, 0);
+  assert.equal(body.mode, "simulation-only");
+});
+
+test("virtualization simulation rejects unbounded input", async () => {
+  const response = await worker.fetch(new Request("https://local.test/api/virtualization/simulate", { method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({cpuCores:4,memoryGiB:16,storageGiB:100,instances:10001}) }));
+  assert.equal(response.status, 400);
+});
