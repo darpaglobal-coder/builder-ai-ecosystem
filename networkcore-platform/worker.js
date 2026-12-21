@@ -9,7 +9,7 @@ function parseScientific(input) {
   let digits = (m[2] + (m[3] || "")).replace(/^0+/, "");
   if (digits.length > MAX_INPUT_DIGITS) throw new Error("Input precision exceeds 4096 digits.");
   if (!digits) return { sign: 0, digits: "0", power: 0n };
-  let power = BigInt(m[4] || "0") - BigInt((m[3] || "").length);
+  const exponentText = m[4] || "0";\n  if (exponentText.replace(/[+-]/, "").length > 10) throw new Error("Exponent text is too large.");\n  let power = BigInt(exponentText) - BigInt((m[3] || "").length);
   while (digits.endsWith("0")) { digits = digits.slice(0, -1); power += 1n; }
   if (power > MAX_EXPONENT || power < -MAX_EXPONENT) throw new Error("Exponent is outside the supported ±1,000,000,000 range.");
   return enforceRange(roundValue({ sign: m[1] === "-" ? -1 : 1, digits, power }));
