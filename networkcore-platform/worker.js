@@ -1,4 +1,26 @@
-const MAX_INPUT_DIGITS = 4096;
+
+const CAPABILITY_CATALOG = [
+  { id:"compute", name:"Compute and numerical science", capabilities:["arbitrary-range decimal arithmetic","floating-point error analysis","interval arithmetic","linear algebra","optimization","simulation","forecasting","unit and dimensional analysis"], inversePairs:[["minimize","maximize"],["increase","decrease"],["exact","approximate"],["deterministic","stochastic"]] },
+  { id:"infrastructure", name:"Cloud, edge and data centers", capabilities:["resource inventory","capacity planning","deployment previews","health checks","observability","backup and recovery","network topology"], inversePairs:[["provision","deprovision"],["scale up","scale down"],["allow","deny"],["failover","failback"]] },
+  { id:"virtualization", name:"Virtualization and orchestration", capabilities:["VM planning","container planning","Kubernetes workload planning","network segmentation design","storage tiering","GPU allocation models","sandbox simulation"], inversePairs:[["virtualize","bare metal"],["isolate","share"],["snapshot","restore"],["replicate","deduplicate"]] },
+  { id:"energy", name:"Energy and physical systems", capabilities:["generation inventory","storage modeling","load forecasting","efficiency analysis","thermal constraints","safety interlocks"], inversePairs:[["charge","discharge"],["generate","consume"],["store","release"],["heat","cool"]] },
+  { id:"data", name:"Data, language and knowledge", capabilities:["ETL","schema validation","multilingual processing","search indexing","data lineage","privacy classification","retention workflows"], inversePairs:[["encode","decode"],["compress","decompress"],["encrypt","decrypt"],["retain","delete"]] },
+  { id:"business", name:"Business and operations", capabilities:["marketplace workflow design","subscription modeling","job and task routing","analytics","cost accounting","compliance review"], inversePairs:[["revenue","expense"],["buy","sell"],["supply","demand"],["approve","reject"]] },
+  { id:"security", name:"Security and governance", capabilities:["least privilege","identity inventory","threat modeling","audit logging","policy evaluation","incident response"], inversePairs:[["authenticate","revoke"],["grant","revoke"],["detect","respond"],["quarantine","release"]] }
+];
+function buildPrompt(topic, domain, mode) {
+  return {
+    objective: topic,
+    domain,
+    operatingMode: mode,
+    include: ["similar capabilities and adjacent disciplines","opposite and inverse operations","alternative methods and competing designs","dependencies, interfaces and required resources","units, ranges, limits and uncertainty","failure modes, abuse cases and recovery","cost, latency, throughput and capacity measurements","international language, privacy and jurisdiction checks","test cases, acceptance criteria and evidence"],
+    executionPolicy: mode === "simulation" ? "Use synthetic inputs only; make no external calls or changes." : mode === "live-read-only" ? "Use authenticated least-privilege read scopes only; record source and retrieval time; make no writes." : "Require explicit per-action approval, cost estimate, scope validation, rollback plan and audit record before every external change.",
+    oppositesAndAlternatives: ["inverse operation","complementary operation","opposing constraint","alternative implementation","failure or degraded mode","safe fallback"],
+    output: ["architecture","capability matrix","resource model","prompt variants","risk register","test plan","measured results"],
+    prohibitedAssumptions: ["do not claim universal access","do not invent live connections","do not assume unlimited compute or energy","do not guarantee revenue or perfect reliability"]
+  };
+}
+\nconst MAX_INPUT_DIGITS = 4096;
 const MAX_PRECISION = 1000;
 const MAX_EXPONENT = 1000000000n;
 
@@ -89,8 +111,32 @@ async function readJson(request) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-methods": "GET,POST,OPTIONS", "access-control-allow-headers": "content-type", "access-control-max-age": "86400" } });
-    if (url.pathname === "/api/health" && request.method === "GET") {
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { "allow": "GET, POST", "cache-control": "no-store" } });
+
+    if (url.pathname === "/api/catalog" && request.method === "GET") {
+      return jsonResponse({ ok: true, version: "0.2.0", categories: CAPABILITY_CATALOG, liveProviders: ["Cloudflare", "GitHub", "Vercel", "Monitoring", "Analytics", "Identity", "Payments"].map(name => ({ name, status: "not-connected", mode: "not-authorized" })), note: "Catalog is a capability map, not evidence that a provider is connected." });
+    }
+    if (url.pathname === "/api/prompts/expand" && request.method === "POST") {
+      try {
+        const body = await readJson(request);
+        const topic = String(body.topic || "").trim();
+        if (!topic || topic.length > 240) return jsonResponse({ error: "topic is required and must be 1–240 characters." }, 400);
+        const domain = String(body.domain || "general").slice(0, 80);
+        const mode = ["simulation", "live-read-only", "approved-execution"].includes(body.mode) ? body.mode : "simulation";
+        return jsonResponse({ ok: true, prompt: buildPrompt(topic, domain, mode), generatedMode: mode, note: "Prompt template only. It does not grant permissions or execute actions." });
+      } catch (error) { return jsonResponse({ error: error.message || "Invalid request." }, 400); }
+    }
+    if (url.pathname === "/api/virtualization/simulate" && request.method === "POST") {
+      try {
+        const body = await readJson(request);
+        const cpu = Number(body.cpuCores), memory = Number(body.memoryGiB), storage = Number(body.storageGiB), instances = Number(body.instances ?? 1);
+        if (![cpu, memory, storage, instances].every(Number.isFinite) || cpu < 1 || cpu > 4096 || memory < 1 || memory > 1048576 || storage < 1 || storage > 1048576 || !Number.isInteger(instances) || instances < 1 || instances > 10000) return jsonResponse({ error: "Provide bounded positive CPU, memory, storage and instance counts." }, 400);
+        const overhead = 1.15;
+        const totals = { vcpu: cpu * instances, memoryGiB: memory * instances, storageGiB: storage * instances };
+        return jsonResponse({ ok: true, mode: "simulation-only", requested: { cpuCores: cpu, memoryGiB: memory, storageGiB: storage, instances }, estimatedHostCapacity: { vcpu: Math.ceil(totals.vcpu * overhead), memoryGiB: Math.ceil(totals.memoryGiB * overhead), storageGiB: Math.ceil(totals.storageGiB * overhead) }, overheadFactor: overhead, placement: "not evaluated; requires actual host inventory", createdResources: 0, note: "No VM, container, disk, network, cloud resource or billable service was created." });
+      } catch (error) { return jsonResponse({ error: error.message || "Invalid simulation request." }, 400); }
+    }
+\n    if (url.pathname === "/api/health" && request.method === "GET") {
       return jsonResponse({ ok: true, service: "NetworkCore Edge Runtime", runtime: "Cloudflare Workers-compatible", mode: "stateless", persistence: "not configured", providerConnectors: "not configured", executionAuthority: "read-only demo endpoints", timestamp: new Date().toISOString() });
     }
     if (url.pathname === "/api/compute" && request.method === "POST") {
@@ -109,7 +155,7 @@ export default {
     }
     if (url.pathname === "/api/jobs/run" && request.method === "POST") {
       try {
-        const body = await request.json();
+        const body = await readJson(request);
         if (body.task !== "numeric-benchmark") return jsonResponse({ error: "Only the bounded numeric-benchmark task is enabled in this build." }, 403);
         const iterations = Number(body.iterations ?? 1000);
         if (!Number.isInteger(iterations) || iterations < 1 || iterations > 5000) return jsonResponse({ error: "iterations must be an integer from 1 to 5000." }, 400);
