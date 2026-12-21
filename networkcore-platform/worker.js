@@ -79,7 +79,7 @@ function jsonResponse(data, status = 200) {
 }
 
 export default {
-  async fetch(request) {
+  async fetch(request, env) {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-methods": "GET,POST,OPTIONS", "access-control-allow-headers": "content-type", "access-control-max-age": "86400" } });
     if (url.pathname === "/api/health" && request.method === "GET") {
@@ -112,7 +112,7 @@ export default {
         return jsonResponse({ ok: true, task: body.task, iterations, elapsedMs: Date.now() - started, result: serialize(value), note: "Bounded CPU benchmark only; no external systems, payments, or physical devices were operated." });
       } catch (error) { return jsonResponse({ error: error.message || "Task failed." }, 400); }
     }
-    return jsonResponse({ error: "Not found." }, 404);
+    return env?.ASSETS ? env.ASSETS.fetch(request) : jsonResponse({ error: "Not found." }, 404);
   }
 };
 
