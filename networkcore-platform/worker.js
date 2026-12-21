@@ -20,7 +20,8 @@ function buildPrompt(topic, domain, mode) {
     prohibitedAssumptions: ["do not claim universal access","do not invent live connections","do not assume unlimited compute or energy","do not guarantee revenue or perfect reliability"]
   };
 }
-\nconst MAX_INPUT_DIGITS = 4096;
+
+const MAX_INPUT_DIGITS = 4096;
 const MAX_PRECISION = 1000;
 const MAX_EXPONENT = 1000000000n;
 
@@ -31,13 +32,20 @@ function parseScientific(input) {
   let digits = (m[2] + (m[3] || "")).replace(/^0+/, "");
   if (digits.length > MAX_INPUT_DIGITS) throw new Error("Input precision exceeds 4096 digits.");
   if (!digits) return { sign: 0, digits: "0", power: 0n };
-  const exponentText = m[4] || "0";\n  if (exponentText.replace(/[+-]/, "").length > 10) throw new Error("Exponent text is too large.");\n  let power = BigInt(exponentText) - BigInt((m[3] || "").length);
+  const exponentText = m[4] || "0";
+  if (exponentText.replace(/[+-]/, "").length > 10) throw new Error("Exponent text is too large.");
+  let power = BigInt(exponentText) - BigInt((m[3] || "").length);
   while (digits.endsWith("0")) { digits = digits.slice(0, -1); power += 1n; }
   if (power > MAX_EXPONENT || power < -MAX_EXPONENT) throw new Error("Exponent is outside the supported ±1,000,000,000 range.");
   return enforceRange(roundValue({ sign: m[1] === "-" ? -1 : 1, digits, power }));
 }
 
-function enforceRange(v) {\n  if (v.sign) { const exponent = v.power + BigInt(v.digits.length - 1); if (exponent > MAX_EXPONENT || exponent < -MAX_EXPONENT) throw new Error("Result exponent is outside the supported ±1,000,000,000 range."); }\n  return v;\n}\n\nfunction roundValue(v) {
+function enforceRange(v) {
+  if (v.sign) { const exponent = v.power + BigInt(v.digits.length - 1); if (exponent > MAX_EXPONENT || exponent < -MAX_EXPONENT) throw new Error("Result exponent is outside the supported ±1,000,000,000 range."); }
+  return v;
+}
+
+function roundValue(v) {
   if (v.digits.length <= MAX_PRECISION) return v;
   const cut = v.digits.length - MAX_PRECISION;
   let kept = v.digits.slice(0, MAX_PRECISION);
@@ -136,7 +144,8 @@ export default {
         return jsonResponse({ ok: true, mode: "simulation-only", requested: { cpuCores: cpu, memoryGiB: memory, storageGiB: storage, instances }, estimatedHostCapacity: { vcpu: Math.ceil(totals.vcpu * overhead), memoryGiB: Math.ceil(totals.memoryGiB * overhead), storageGiB: Math.ceil(totals.storageGiB * overhead) }, overheadFactor: overhead, placement: "not evaluated; requires actual host inventory", createdResources: 0, note: "No VM, container, disk, network, cloud resource or billable service was created." });
       } catch (error) { return jsonResponse({ error: error.message || "Invalid simulation request." }, 400); }
     }
-\n    if (url.pathname === "/api/health" && request.method === "GET") {
+
+    if (url.pathname === "/api/health" && request.method === "GET") {
       return jsonResponse({ ok: true, service: "NetworkCore Edge Runtime", runtime: "Cloudflare Workers-compatible", mode: "stateless", persistence: "not configured", providerConnectors: "not configured", executionAuthority: "read-only demo endpoints", timestamp: new Date().toISOString() });
     }
     if (url.pathname === "/api/compute" && request.method === "POST") {
